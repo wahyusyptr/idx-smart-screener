@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IDX Smart Screener</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-financial@0.1.1/dist/chartjs-chart-financial.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/luxon@3/build/global/luxon.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1/dist/chartjs-adapter-luxon.umd.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .font-code { font-family: 'JetBrains Mono', monospace; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #0f172a; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        .tab-active { background: #2563eb; color: #fff; box-shadow: 0 4px 15px rgba(37,99,235,0.3); }
+        .tab-inactive { color: #94a3b8; }
+        .tab-inactive:hover { color: #fff; }
+        .kpi-card { transition: border-color 0.2s, transform 0.2s; }
+        .kpi-card:hover { border-color: #334155; transform: translateY(-1px); }
+        .range-slider { -webkit-appearance: none; appearance: none; height: 4px; border-radius: 2px; background: #1e293b; outline: none; }
+        .range-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #3b82f6; cursor: pointer; }
+        .badge-green  { background:rgba(16,185,129,0.1);  color:#10b981; border:1px solid rgba(16,185,129,0.2); }
+        .badge-red    { background:rgba(244,63,94,0.1);   color:#f43f5e; border:1px solid rgba(244,63,94,0.2); }
+        .badge-amber  { background:rgba(245,158,11,0.1);  color:#f59e0b; border:1px solid rgba(245,158,11,0.2); }
+        .badge-blue   { background:rgba(59,130,246,0.1);  color:#3b82f6; border:1px solid rgba(59,130,246,0.2); }
+        .badge-violet { background:rgba(139,92,246,0.1);  color:#8b5cf6; border:1px solid rgba(139,92,246,0.2); }
+        .badge-sky    { background:rgba(14,165,233,0.1);  color:#0ea5e9; border:1px solid rgba(14,165,233,0.2); }
+        .compare-col  { transition: all 0.3s; }
+        .signal-bull  { color:#10b981; }
+        .signal-bear  { color:#f43f5e; }
+        .signal-neut  { color:#f59e0b; }
+    </style>
+</head>
+<body class="bg-[#0b0f19] text-[#cbd5e1] min-h-screen flex flex-col custom-scrollbar">
+
+<!-- ═══════════════════════════════ HEADER ═══════════════════════════════ -->
+<header class="bg-[#0f1422] border-b border-[#1e293b] sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+            <div class="bg-gradient-to-tr from-blue-600 to-indigo-600 p-2 rounded-xl text-white shadow-lg shadow-blue-500/20">
+                <i data-lucide="bar-chart-3" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h1 class="text-md font-extrabold tracking-wider text-white">WAHYU ADI SAPUTRA</h1>
+                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">IDX Smart Screener v5.0</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <span id="lastUpdateBadge" class="hidden text-[10px] text-slate-500 font-code"></span>
+            <span id="statusBadge" class="bg-amber-500/10 text-amber-400 px-3 py-1 rounded-full text-xs font-semibold border border-amber-500/20 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>Memuat...
+            </span>
+        </div>
+    </div>
+</header>
+
+<!-- ════════════════════════════ LOADING ════════════════════════════════ -->
+<div id="loadingOverlay" class="fixed inset-0 bg-[#0b0f19] z-[100] flex flex-col items-center justify-center gap-4">
+    <div class="bg-gradient-to-tr from-blue-600 to-indigo-600 p-4 rounded-2xl text-white animate-pulse">
+        <i data-lucide="bar-chart-3" class="w-10 h-10"></i>
+    </div>
+    <p class="text-white font-bold text-lg">IDX Smart Screener</p>
+    <p id="loadingMsg" class="text-slate-400 text-sm">Membaca database.json...</p>
+    <div class="w-48 h-1.5 bg-[#1e293b] rounded-full overflow-hidden mt-2">
+        <div id="loadingBar" class="h-full bg-blue-500 rounded-full transition-all duration-500" style="width:0%"></div>
+    </div>
+</div>
+
+<!-- ════════════════════════════ ERROR ══════════════════════════════════ -->
+<div id="errorOverlay" class="fixed inset-0 bg-[#0b0f19] z-[100] flex flex-col items-center justify-center gap-4 hidden">
+    <div class="bg-rose-500/10 p-4 rounded-2xl text-rose-400 border border-rose-500/20">
+        <i data-lucide="alert-triangle" class="w-10 h-10"></i>
+    </div>
+    <p class="text-white font-bold">Gagal memuat database.json</p>
+    <p id="errorMsg" class="text-slate-400 text-sm text-center max-w-xs"></p>
+    <div class="bg-[#0f1422] border border-[#1e293b] rounded-xl p-4 text-xs font-code text-slate-300 max-w-sm space-y-1">
+        <p class="font-sans text-[11px] text-slate-400 uppercase font-bold mb-2">Cara perbaiki:</p>
+        <p>1. Jalankan <span class="text-blue-400">python fetch_data.py</span></p>
+        <p>2. Pastikan database.json satu folder dengan index.html</p>
+        <p>3. Buka via <span class="text-blue-400">Live Server</span>, bukan dobel klik</p>
+    </div>
+    <button onclick="location.reload()" class="px-5 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-500 flex items-center gap-2">
+        <i data-lucide="refresh-cw" class="w-4 h-4"></i> Coba Lagi
+    </button>
+</div>
+
+<!-- ═══════════════════════════════ MAIN ═════════════════════════════════ -->
+<main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- Hero -->
+    <div class="bg-gradient-to-br from-[#111827] via-[#0f172a] to-[#0a0f1d] rounded-2xl p-6 border border-[#1e293b] relative overflow-hidden">
+        <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(59,130,246,0.08),transparent)]"></div>
+        <div class="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div class="space-y-1.5">
+                <div class="inline-flex items-center gap-1.5 badge-blue px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider">
+                    <i data-lucide="zap" class="w-3.5 h-3.5"></i> Fundamental · Teknikal · Screener · Komparasi
+                </div>
+                <h2 class="text-2xl font-black text-white">IDX Smart Screener</h2>
+                <p class="text-slate-400 text-xs">Top 100 emiten IDX paling aktif — 9 rasio fundamental + indikator teknikal trader dalam satu dashboard.</p>
+            </div>
+            <!-- Tab Navigation -->
+            <div class="flex flex-wrap gap-1.5 bg-[#070b13] p-1.5 rounded-xl border border-[#1e293b]">
+                <button onclick="switchTab('leaderboard')" id="tab_leaderboard" class="tab-btn px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 tab-active">
+                    <i data-lucide="layout-list" class="w-3.5 h-3.5"></i> Leaderboard
+                </button>
+                <button onclick="switchTab('screener')" id="tab_screener" class="tab-btn px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 tab-inactive">
+                    <i data-lucide="filter" class="w-3.5 h-3.5"></i> Screener
+                </button>
+                <button onclick="switchTab('fundamental')" id="tab_fundamental" class="tab-btn px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 tab-inactive">
+                    <i data-lucide="sliders" class="w-3.5 h-3.5"></i> Fundamental
+                </button>
+                <button onclick="switchTab('trader')" id="tab_trader" class="tab-btn px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 tab-inactive">
+                    <i data-lucide="candlestick-chart" class="w-3.5 h-3.5"></i> Trader
+                </button>
+                <button onclick="switchTab('compare')" id="tab_compare" class="tab-btn px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 tab-inactive">
+                    <i data-lucide="git-compare" class="w-3.5 h-3.5"></i> Komparasi
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Summary Stats -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card flex items-center justify-between">
+            <div><p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Total Emiten</p><h4 id="statTotal" class="text-xl font-black text-white mt-1">-</h4></div>
+            <div class="badge-blue p-2.5 rounded-xl"><i data-lucide="activity" class="w-4 h-4"></i></div>
+        </div>
+        <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card flex items-center justify-between">
+            <div><p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Avg GPM</p><h4 id="statGpm" class="text-xl font-black text-white mt-1">-</h4></div>
+            <div class="badge-green p-2.5 rounded-xl"><i data-lucide="percent" class="w-4 h-4"></i></div>
+        </div>
+        <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card flex items-center justify-between">
+            <div><p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Avg ROE</p><h4 id="statRoe" class="text-xl font-black text-white mt-1">-</h4></div>
+            <div class="badge-violet p-2.5 rounded-xl"><i data-lucide="trending-up" class="w-4 h-4"></i></div>
+        </div>
+        <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card flex items-center justify-between">
+            <div><p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Avg DER</p><h4 id="statDer" class="text-xl font-black text-white mt-1">-</h4></div>
+            <div class="badge-red p-2.5 rounded-xl"><i data-lucide="trending-down" class="w-4 h-4"></i></div>
+        </div>
+    </div>
+
+    <!-- ══════════════════ TAB: LEADERBOARD ══════════════════ -->
+    <div id="tabLeaderboard" class="space-y-4">
+        <div class="bg-[#0f1422] rounded-2xl border border-[#1e293b] overflow-hidden">
+            <div class="p-5 border-b border-[#1e293b] flex flex-col sm:flex-row sm:items-center gap-3">
+                <div class="flex-1">
+                    <h3 class="font-bold text-white">Top 100 Emiten Aktif IDX</h3>
+                    <p class="text-xs text-slate-400">Diurutkan: Volume 35% · Frekuensi 25% · Market Cap 25% · Price Change 15%</p>
+                </div>
+                <div class="flex gap-2">
+                    <div class="relative">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input id="lbSearch" type="text" placeholder="Cari ticker / nama..." oninput="renderLeaderboard()"
+                            class="pl-8 pr-3 py-2 bg-[#070b13] border border-[#1e293b] text-white rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 w-52">
+                    </div>
+                    <select id="lbSort" onchange="renderLeaderboard()" class="px-3 py-2 bg-[#070b13] border border-[#1e293b] text-white rounded-xl text-xs focus:outline-none cursor-pointer">
+                        <option value="score">Sort: Skor</option>
+                        <option value="gpm2024">GPM ↓</option>
+                        <option value="npm2024">NPM ↓</option>
+                        <option value="roe2024">ROE ↓</option>
+                        <option value="roa2024">ROA ↓</option>
+                        <option value="der2024">DER ↑</option>
+                        <option value="cr2024">CR ↓</option>
+                    </select>
+                </div>
+            </div>
+            <div class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-left" style="min-width:1000px">
+                    <thead class="bg-[#070b13] text-slate-400 text-[10px] font-extrabold uppercase tracking-widest border-b border-[#1e293b]">
+                        <tr>
+                            <th class="py-3 px-4">#</th>
+                            <th class="py-3 px-4">Ticker</th>
+                            <th class="py-3 px-4">Perusahaan</th>
+                            <th class="py-3 px-3 text-center">GPM</th>
+                            <th class="py-3 px-3 text-center">NPM</th>
+                            <th class="py-3 px-3 text-center">ROE</th>
+                            <th class="py-3 px-3 text-center">ROA</th>
+                            <th class="py-3 px-3 text-center">DER</th>
+                            <th class="py-3 px-3 text-center">CR</th>
+                            <th class="py-3 px-3 text-center">Status</th>
+                            <th class="py-3 px-3 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboardBody" class="divide-y divide-[#1e293b]/50 text-xs"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════ TAB: SCREENER ══════════════════ -->
+    <div id="tabScreener" class="space-y-4 hidden">
+        <div class="bg-[#0f1422] rounded-2xl border border-[#1e293b] p-5">
+            <div class="flex items-center justify-between mb-5">
+                <div>
+                    <h3 class="font-bold text-white">Filter Screener</h3>
+                    <p class="text-xs text-slate-400">Saring emiten berdasarkan rentang nilai rasio keuangan</p>
+                </div>
+                <button onclick="resetScreener()" class="text-xs text-slate-400 hover:text-white flex items-center gap-1 border border-[#1e293b] px-3 py-1.5 rounded-lg">
+                    <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Reset
+                </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                <!-- GPM -->
+                <div class="space-y-2">
+                    <div class="flex justify-between text-[11px]"><span class="text-slate-400 font-bold">GPM (%)</span><span id="v_gpm" class="text-emerald-400 font-code font-bold">0% – 100%</span></div>
+                    <div class="flex gap-2 items-center">
+                        <input type="range" id="gpm_min" min="-50" max="100" value="-50" step="1" class="range-slider flex-1" oninput="updateScreener()">
+                        <input type="range" id="gpm_max" min="-50" max="100" value="100" step="1" class="range-slider flex-1" oninput="updateScreener()">
+                    </div>
+                </div>
+                <!-- OPM -->
+                <div class="space-y-2">
+                    <div class="flex justify-between text-[11px]"><span class="text-slate-400 font-bold">OPM (%)</span><span id="v_opm" class="text-emerald-400 font-code font-bold">0% – 100%</span></div>
+                    <div class="flex gap-2 items-center">
+                        <input type="range" id="opm_min" min="-50" max="100" value="-50" step="1" class="range-slider flex-1" oninput="updateScreener()">
+                        <input type="range" id="opm_max" min="-50" max="100" value="100" step="1" class="range-slider flex-1" oninput="updateScreener()">
+                    </div>
+                </div>
+                <!-- NPM -->
+                <div class="space-y-2">
+                    <div class="flex justify-between text-[11px]"><span class="text-slate-400 font-bold">NPM (%)</span><span id="v_npm" class="text-emerald-400 font-code font-bold">0% – 100%</span></div>
+                    <div class="flex gap-2 items-center">
+                        <input type="range" id="npm_min" min="-50" max="100" value="-50" step="1" class="range-slider flex-1" oninput="updateScreener()">
+                        <input type="range" id="npm_max" min="-50" max="100" value="100" step="1" class="range-slider flex-1" oninput="updateScreener()">
+                    </div>
+                </div>
+                <!-- ROE -->
+                <div class="space-y-2">
+                    <div class="flex justify-between text-[11px]"><span class="text-slate-400 font-bold">ROE (%)</span><span id="v_roe" class="text-violet-400 font-code font-bold">0% – 100%</span></div>
+                    <div class="flex gap-2 items-center">
+                        <input type="range" id="roe_min" min="-50" max="100" value="-50" step="1" class="range-slider flex-1" oninput="updateScreener()">
+                        <input type="range" id="roe_max" min="-50" max="100" value="100" step="1" class="range-slider flex-1" oninput="updateScreener()">
+                    </div>
+                </div>
+                <!-- ROA -->
+                <div class="space-y-2">
+                    <div class="flex justify-between text-[11px]"><span class="text-slate-400 font-bold">ROA (%)</span><span id="v_roa" class="text-violet-400 font-code font-bold">0% – 100%</span></div>
+                    <div class="flex gap-2 items-center">
+                        <input type="range" id="roa_min" min="-50" max="100" value="-50" step="1" class="range-slider flex-1" oninput="updateScreener()">
+                        <input type="range" id="roa_max" min="-50" max="100" value="100" step="1" class="range-slider flex-1" oninput="updateScreener()">
+                    </div>
+                </div>
+                <!-- DER -->
+                <div class="space-y-2">
+                    <div class="flex justify-between text-[11px]"><span class="text-slate-400 font-bold">DER (x)</span><span id="v_der" class="text-rose-400 font-code font-bold">0x – 10x</span></div>
+                    <div class="flex gap-2 items-center">
+                        <input type="range" id="der_min" min="0" max="20" value="0" step="0.1" class="range-slider flex-1" oninput="updateScreener()">
+                        <input type="range" id="der_max" min="0" max="20" value="20" step="0.1" class="range-slider flex-1" oninput="updateScreener()">
+                    </div>
+                </div>
+                <!-- CR -->
+                <div class="space-y-2">
+                    <div class="flex justify-between text-[11px]"><span class="text-slate-400 font-bold">Current Ratio (x)</span><span id="v_cr" class="text-amber-400 font-code font-bold">0x – 5x</span></div>
+                    <div class="flex gap-2 items-center">
+                        <input type="range" id="cr_min" min="0" max="10" value="0" step="0.1" class="range-slider flex-1" oninput="updateScreener()">
+                        <input type="range" id="cr_max" min="0" max="10" value="10" step="0.1" class="range-slider flex-1" oninput="updateScreener()">
+                    </div>
+                </div>
+                <!-- Sektor -->
+                <div class="space-y-2">
+                    <div class="text-[11px] text-slate-400 font-bold mb-1">Sektor</div>
+                    <select id="sectorFilter" onchange="updateScreener()" class="w-full px-3 py-2 bg-[#070b13] border border-[#1e293b] text-white rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer">
+                        <option value="">Semua Sektor</option>
+                    </select>
+                </div>
+                <!-- Quick filter -->
+                <div class="space-y-2">
+                    <div class="text-[11px] text-slate-400 font-bold mb-1">Quick Filter</div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button onclick="applyQuick('growth')"    class="px-2.5 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-lg text-[10px] font-bold hover:bg-emerald-500/20">🚀 High Growth</button>
+                        <button onclick="applyQuick('value')"     class="px-2.5 py-1 bg-blue-500/10    text-blue-400    border border-blue-500/20    rounded-lg text-[10px] font-bold hover:bg-blue-500/20">💎 Value Stock</button>
+                        <button onclick="applyQuick('defensive')" class="px-2.5 py-1 bg-amber-500/10   text-amber-400   border border-amber-500/20   rounded-lg text-[10px] font-bold hover:bg-amber-500/20">🛡️ Defensive</button>
+                        <button onclick="applyQuick('lowDebt')"   class="px-2.5 py-1 bg-violet-500/10  text-violet-400  border border-violet-500/20  rounded-lg text-[10px] font-bold hover:bg-violet-500/20">✅ Low Debt</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Screener results -->
+        <div class="bg-[#0f1422] rounded-2xl border border-[#1e293b] overflow-hidden">
+            <div class="p-4 border-b border-[#1e293b] flex items-center justify-between">
+                <span id="screenerCount" class="text-sm font-bold text-white">Hasil: -</span>
+                <button onclick="exportScreenerCSV()" class="text-xs badge-blue px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 hover:opacity-80">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
+                </button>
+            </div>
+            <div class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-left" style="min-width:900px">
+                    <thead class="bg-[#070b13] text-slate-400 text-[10px] font-extrabold uppercase tracking-widest border-b border-[#1e293b]">
+                        <tr>
+                            <th class="py-3 px-4">Ticker</th><th class="py-3 px-4">Nama</th>
+                            <th class="py-3 px-3 text-center">GPM</th><th class="py-3 px-3 text-center">OPM</th>
+                            <th class="py-3 px-3 text-center">NPM</th><th class="py-3 px-3 text-center">ROE</th>
+                            <th class="py-3 px-3 text-center">ROA</th><th class="py-3 px-3 text-center">DER</th>
+                            <th class="py-3 px-3 text-center">CR</th><th class="py-3 px-3 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="screenerBody" class="divide-y divide-[#1e293b]/50 text-xs"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════ TAB: FUNDAMENTAL ══════════════════ -->
+    <div id="tabFundamental" class="space-y-4 hidden">
+        <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex items-center gap-3 flex-1">
+                <div class="badge-violet p-2 rounded-xl"><i data-lucide="sliders-horizontal" class="w-4 h-4"></i></div>
+                <div><h4 class="font-bold text-white text-sm">Analisis Fundamental</h4><p class="text-xs text-slate-400">9 rasio keuangan + 3-Statement viewer</p></div>
+            </div>
+            <select id="fundSelector" onchange="loadFundamental(this.value)" class="w-full sm:w-80 px-4 py-2.5 bg-[#070b13] border border-[#1e293b] text-white rounded-xl text-xs font-semibold focus:outline-none cursor-pointer"></select>
+        </div>
+
+        <!-- KPI Row 1: Profitabilitas -->
+        <div>
+            <p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest mb-2 px-1">Profitabilitas</p>
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+                <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card">
+                    <div class="flex justify-between mb-2"><span class="text-slate-400 text-[10px] font-bold uppercase">GPM</span><span class="badge-green text-[10px] font-bold px-1.5 py-0.5 rounded">IS</span></div>
+                    <div class="flex items-baseline gap-1"><span id="kpi_gpm" class="text-2xl font-black text-white font-code">-</span><span id="tr_gpm" class="text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5 ml-1"></span></div>
+                    <p class="text-slate-500 text-[10px] mt-1">Gross Profit Margin</p>
+                </div>
+                <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card">
+                    <div class="flex justify-between mb-2"><span class="text-slate-400 text-[10px] font-bold uppercase">OPM</span><span class="badge-green text-[10px] font-bold px-1.5 py-0.5 rounded">IS</span></div>
+                    <div class="flex items-baseline gap-1"><span id="kpi_opm" class="text-2xl font-black text-white font-code">-</span><span id="tr_opm" class="text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5 ml-1"></span></div>
+                    <p class="text-slate-500 text-[10px] mt-1">Operating Profit Margin</p>
+                </div>
+                <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card">
+                    <div class="flex justify-between mb-2"><span class="text-slate-400 text-[10px] font-bold uppercase">NPM</span><span class="badge-green text-[10px] font-bold px-1.5 py-0.5 rounded">IS</span></div>
+                    <div class="flex items-baseline gap-1"><span id="kpi_npm" class="text-2xl font-black text-white font-code">-</span><span id="tr_npm" class="text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5 ml-1"></span></div>
+                    <p class="text-slate-500 text-[10px] mt-1">Net Profit Margin</p>
+                </div>
+                <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card">
+                    <div class="flex justify-between mb-2"><span class="text-slate-400 text-[10px] font-bold uppercase">ROE</span><span class="badge-violet text-[10px] font-bold px-1.5 py-0.5 rounded">BS+IS</span></div>
+                    <div class="flex items-baseline gap-1"><span id="kpi_roe" class="text-2xl font-black text-white font-code">-</span><span id="tr_roe" class="text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5 ml-1"></span></div>
+                    <p class="text-slate-500 text-[10px] mt-1">Return on Equity</p>
+                </div>
+                <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card">
+                    <div class="flex justify-between mb-2"><span class="text-slate-400 text-[10px] font-bold uppercase">ROA</span><span class="badge-violet text-[10px] font-bold px-1.5 py-0.5 rounded">BS+IS</span></div>
+                    <div class="flex items-baseline gap-1"><span id="kpi_roa" class="text-2xl font-black text-white font-code">-</span><span id="tr_roa" class="text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5 ml-1"></span></div>
+                    <p class="text-slate-500 text-[10px] mt-1">Return on Assets</p>
+                </div>
+            </div>
+        </div>
+        <!-- KPI Row 2 -->
+        <div>
+            <p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest mb-2 px-1">Leverage · Likuiditas · Kualitas Laba</p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card">
+                    <div class="flex justify-between mb-2"><span class="text-slate-400 text-[10px] font-bold uppercase">DER</span><span class="badge-red text-[10px] font-bold px-1.5 py-0.5 rounded">BS</span></div>
+                    <div class="flex items-baseline gap-1"><span id="kpi_der" class="text-2xl font-black text-white font-code">-</span><span id="tr_der" class="text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5 ml-1"></span></div>
+                    <p class="text-slate-500 text-[10px] mt-1">Debt to Equity</p>
+                </div>
+                <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card">
+                    <div class="flex justify-between mb-2"><span class="text-slate-400 text-[10px] font-bold uppercase">Current Ratio</span><span class="badge-amber text-[10px] font-bold px-1.5 py-0.5 rounded">BS</span></div>
+                    <div class="flex items-baseline gap-1"><span id="kpi_cr" class="text-2xl font-black text-white font-code">-</span><span id="tr_cr" class="text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5 ml-1"></span></div>
+                    <p class="text-slate-500 text-[10px] mt-1">Likuiditas Jangka Pendek</p>
+                </div>
+                <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card">
+                    <div class="flex justify-between mb-2"><span class="text-slate-400 text-[10px] font-bold uppercase">OCF/NI</span><span class="badge-sky text-[10px] font-bold px-1.5 py-0.5 rounded">CF+IS</span></div>
+                    <div class="flex items-baseline gap-1"><span id="kpi_ocfni" class="text-2xl font-black text-white font-code">-</span><span id="tr_ocfni" class="text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5 ml-1"></span></div>
+                    <p class="text-slate-500 text-[10px] mt-1">Kualitas Laba (>1 = baik)</p>
+                </div>
+                <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card">
+                    <div class="flex justify-between mb-2"><span class="text-slate-400 text-[10px] font-bold uppercase">FCF</span><span class="badge-sky text-[10px] font-bold px-1.5 py-0.5 rounded">CF</span></div>
+                    <span id="kpi_fcf" class="text-lg font-black text-white font-code">-</span>
+                    <p class="text-slate-500 text-[10px] mt-1">Free Cash Flow</p>
+                </div>
+            </div>
+        </div>
+        <!-- Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-[#0f1422] p-5 rounded-2xl border border-[#1e293b]">
+                <h3 class="font-bold text-sm text-white mb-1">Margin Profitabilitas 3 Tahun</h3>
+                <p class="text-[11px] text-slate-400 mb-4">GPM · OPM · NPM (%)</p>
+                <div class="h-64"><canvas id="chartMargins"></canvas></div>
+            </div>
+            <div class="bg-[#0f1422] p-5 rounded-2xl border border-[#1e293b]">
+                <h3 class="font-bold text-sm text-white mb-1">Return & Leverage</h3>
+                <p class="text-[11px] text-slate-400 mb-4">ROE · ROA (%) dan DER (x)</p>
+                <div class="h-64"><canvas id="chartReturnLeverage"></canvas></div>
+            </div>
+            <div class="bg-[#0f1422] p-5 rounded-2xl border border-[#1e293b]">
+                <h3 class="font-bold text-sm text-white mb-1">Kualitas Laba & Arus Kas</h3>
+                <p class="text-[11px] text-slate-400 mb-4">Net Income vs OCF vs FCF (Miliar Rp)</p>
+                <div class="h-64"><canvas id="chartCashQuality"></canvas></div>
+            </div>
+            <div class="bg-[#0f1422] p-5 rounded-2xl border border-[#1e293b]">
+                <h3 class="font-bold text-sm text-white mb-1">Tren Kuartalan Revenue & Laba</h3>
+                <p class="text-[11px] text-slate-400 mb-4">8 kuartal terakhir (Miliar Rp)</p>
+                <div class="h-64"><canvas id="chartQuarterly"></canvas></div>
+            </div>
+        </div>
+        <!-- 3-Statement Viewer -->
+        <div class="bg-[#0f1422] rounded-2xl border border-[#1e293b] overflow-hidden">
+            <div class="p-5 border-b border-[#1e293b] flex flex-col md:flex-row md:items-center md:justify-between gap-3 bg-[#070b13]">
+                <div><h3 class="font-bold text-sm text-white">3-Statement Viewer</h3><p class="text-[11px] text-slate-400">Balance Sheet · Income Statement · Cash Flow</p></div>
+                <div class="flex bg-[#070b13] p-1 rounded-xl border border-[#1e293b] gap-0.5">
+                    <button id="btnBS" onclick="switchSheet('BS')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all tab-active">Balance Sheet</button>
+                    <button id="btnIS" onclick="switchSheet('IS')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all tab-inactive">Income Statement</button>
+                    <button id="btnCF" onclick="switchSheet('CF')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all tab-inactive">Cash Flow</button>
+                </div>
+            </div>
+            <div class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-left">
+                    <thead class="bg-[#070b13] text-slate-400 text-[10px] font-extrabold uppercase tracking-widest border-b border-[#1e293b]">
+                        <tr><th id="stmtColHeader" class="py-3 px-5">Akun</th><th class="py-3 px-5 text-right">2024</th><th class="py-3 px-5 text-right">2023</th><th class="py-3 px-5 text-right">2022</th></tr>
+                    </thead>
+                    <tbody id="stmtBody" class="divide-y divide-[#1e293b]/50 text-xs"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════ TAB: TRADER ══════════════════ -->
+    <div id="tabTrader" class="space-y-4 hidden">
+        <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex items-center gap-3 flex-1">
+                <div class="badge-amber p-2 rounded-xl"><i data-lucide="candlestick-chart" class="w-4 h-4"></i></div>
+                <div><h4 class="font-bold text-white text-sm">Analisis Teknikal Trader</h4><p class="text-xs text-slate-400">Candlestick · MA · RSI · MACD · Bollinger · Volume</p></div>
+            </div>
+            <div class="flex gap-2">
+                <select id="traderSelector" onchange="loadTraderData(this.value)" class="flex-1 sm:w-64 px-3 py-2.5 bg-[#070b13] border border-[#1e293b] text-white rounded-xl text-xs font-semibold focus:outline-none cursor-pointer"></select>
+                <select id="traderPeriod" onchange="loadTraderData(document.getElementById('traderSelector').value)" class="px-3 py-2.5 bg-[#070b13] border border-[#1e293b] text-white rounded-xl text-xs cursor-pointer focus:outline-none">
+                    <option value="3mo">3 Bulan</option>
+                    <option value="6mo" selected>6 Bulan</option>
+                    <option value="1y">1 Tahun</option>
+                    <option value="2y">2 Tahun</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Signal Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card">
+                <p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest">RSI (14)</p>
+                <div class="flex items-baseline gap-2 mt-2"><span id="t_rsi" class="text-2xl font-black text-white font-code">-</span></div>
+                <p id="t_rsi_signal" class="text-[10px] font-bold mt-1">-</p>
+            </div>
+            <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card">
+                <p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest">MACD Signal</p>
+                <div class="flex items-baseline gap-2 mt-2"><span id="t_macd" class="text-2xl font-black text-white font-code">-</span></div>
+                <p id="t_macd_signal" class="text-[10px] font-bold mt-1">-</p>
+            </div>
+            <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card">
+                <p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest">MA Signal</p>
+                <div class="flex items-baseline gap-2 mt-2"><span id="t_ma_signal" class="text-xl font-black text-white">-</span></div>
+                <p id="t_ma_detail" class="text-[10px] font-bold mt-1 text-slate-400">MA20 · MA50 · MA200</p>
+            </div>
+            <div class="bg-[#0f1422] p-4 rounded-2xl border border-[#1e293b] kpi-card">
+                <p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Overall Signal</p>
+                <div class="flex items-baseline gap-2 mt-2"><span id="t_overall" class="text-xl font-black text-white">-</span></div>
+                <p id="t_overall_detail" class="text-[10px] font-bold mt-1 text-slate-400">Gabungan indikator</p>
+            </div>
+        </div>
+
+        <!-- MA Values -->
+        <div class="grid grid-cols-3 gap-3">
+            <div class="bg-[#0f1422] p-3 rounded-xl border border-[#1e293b] flex justify-between items-center">
+                <span class="text-[11px] text-slate-400 font-bold">MA 20</span>
+                <span id="t_ma20" class="text-sm font-black text-white font-code">-</span>
+            </div>
+            <div class="bg-[#0f1422] p-3 rounded-xl border border-[#1e293b] flex justify-between items-center">
+                <span class="text-[11px] text-slate-400 font-bold">MA 50</span>
+                <span id="t_ma50" class="text-sm font-black text-white font-code">-</span>
+            </div>
+            <div class="bg-[#0f1422] p-3 rounded-xl border border-[#1e293b] flex justify-between items-center">
+                <span class="text-[11px] text-slate-400 font-bold">MA 200</span>
+                <span id="t_ma200" class="text-sm font-black text-white font-code">-</span>
+            </div>
+        </div>
+
+        <!-- Charts Teknikal -->
+        <div class="space-y-4">
+            <div class="bg-[#0f1422] p-5 rounded-2xl border border-[#1e293b]">
+                <h3 class="font-bold text-sm text-white mb-1">Harga + MA 20/50/200 + Bollinger Bands</h3>
+                <p class="text-[11px] text-slate-400 mb-4" id="traderPriceSubtitle">-</p>
+                <div class="h-80"><canvas id="chartPrice"></canvas></div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="bg-[#0f1422] p-5 rounded-2xl border border-[#1e293b]">
+                    <h3 class="font-bold text-sm text-white mb-1">RSI (14)</h3>
+                    <p class="text-[11px] text-slate-400 mb-4">Overbought >70 · Oversold &lt;30</p>
+                    <div class="h-48"><canvas id="chartRsi"></canvas></div>
+                </div>
+                <div class="bg-[#0f1422] p-5 rounded-2xl border border-[#1e293b]">
+                    <h3 class="font-bold text-sm text-white mb-1">MACD</h3>
+                    <p class="text-[11px] text-slate-400 mb-4">MACD Line · Signal Line · Histogram</p>
+                    <div class="h-48"><canvas id="chartMacd"></canvas></div>
+                </div>
+            </div>
+            <div class="bg-[#0f1422] p-5 rounded-2xl border border-[#1e293b]">
+                <h3 class="font-bold text-sm text-white mb-1">Volume Transaksi Harian</h3>
+                <p class="text-[11px] text-slate-400 mb-4" id="traderVolSubtitle">-</p>
+                <div class="h-48"><canvas id="chartVolume"></canvas></div>
+            </div>
+        </div>
+
+        <!-- Disclaimer -->
+        <div class="bg-amber-500/5 border border-amber-500/20 rounded-xl p-4 text-[11px] text-amber-400/80">
+            <span class="font-bold">⚠️ Disclaimer:</span> Data teknikal dihitung dari harga historis Yahoo Finance. Indikator ini bukan rekomendasi beli/jual. Selalu lakukan riset mandiri sebelum mengambil keputusan investasi.
+        </div>
+    </div>
+
+    <!-- ══════════════════ TAB: KOMPARASI ══════════════════ -->
+    <div id="tabCompare" class="space-y-4 hidden">
+        <div class="bg-[#0f1422] p-5 rounded-2xl border border-[#1e293b]">
+            <h3 class="font-bold text-white mb-1">Komparasi Emiten Side-by-Side</h3>
+            <p class="text-xs text-slate-400 mb-4">Bandingkan hingga 3 emiten sekaligus</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <p class="text-[10px] text-slate-500 font-bold mb-1.5 uppercase">Emiten 1</p>
+                    <select id="cmp1" onchange="renderCompare()" class="w-full px-3 py-2.5 bg-[#070b13] border border-blue-500/40 text-white rounded-xl text-xs font-semibold focus:outline-none cursor-pointer"></select>
+                </div>
+                <div>
+                    <p class="text-[10px] text-slate-500 font-bold mb-1.5 uppercase">Emiten 2</p>
+                    <select id="cmp2" onchange="renderCompare()" class="w-full px-3 py-2.5 bg-[#070b13] border border-violet-500/40 text-white rounded-xl text-xs font-semibold focus:outline-none cursor-pointer"></select>
+                </div>
+                <div>
+                    <p class="text-[10px] text-slate-500 font-bold mb-1.5 uppercase">Emiten 3 (opsional)</p>
+                    <select id="cmp3" onchange="renderCompare()" class="w-full px-3 py-2.5 bg-[#070b13] border border-[#1e293b] text-white rounded-xl text-xs font-semibold focus:outline-none cursor-pointer">
+                        <option value="">-- Tidak dibandingkan --</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Compare Table -->
+        <div class="bg-[#0f1422] rounded-2xl border border-[#1e293b] overflow-hidden">
+            <div class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-left">
+                    <thead class="bg-[#070b13] border-b border-[#1e293b]">
+                        <tr id="compareHeader" class="text-xs font-bold uppercase tracking-widest"></tr>
+                    </thead>
+                    <tbody id="compareBody" class="divide-y divide-[#1e293b]/50 text-xs"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Compare Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-[#0f1422] p-5 rounded-2xl border border-[#1e293b]">
+                <h3 class="font-bold text-sm text-white mb-4">Radar — Profil Keuangan</h3>
+                <div class="h-72"><canvas id="chartRadar"></canvas></div>
+            </div>
+            <div class="bg-[#0f1422] p-5 rounded-2xl border border-[#1e293b]">
+                <h3 class="font-bold text-sm text-white mb-4">Bar — Margin Comparison</h3>
+                <div class="h-72"><canvas id="chartCmpBar"></canvas></div>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<footer class="bg-[#070b13] text-slate-500 py-6 border-t border-[#1e293b] mt-8">
+    <div class="max-w-7xl mx-auto px-4 text-center">
+        <p class="text-[10px] uppercase tracking-wider font-bold">© 2026 Wahyu Adi Saputra · IDX Smart Screener v5.0 · Data dari Yahoo Finance</p>
+    </div>
+</footer>
+
+<script>
+// ════════════════════════════════════════════════════════════════
+// GLOBALS
+// ════════════════════════════════════════════════════════════════
+lucide.createIcons();
+let DB = {};
+let currentSheet = 'BS';
+let charts = {};
+let traderCache = {};
+
+// ════════════════════════════════════════════════════════════════
+// LOAD DATABASE
+// ════════════════════════════════════════════════════════════════
+async function loadDatabase() {
+    try {
+        document.getElementById('loadingBar').style.width = '30%';
+        const res = await fetch('./database.json');
+        document.getElementById('loadingBar').style.width = '70%';
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        DB = await res.json();
+        document.getElementById('loadingBar').style.width = '100%';
+        const n = Object.keys(DB).length;
+        if (!n) throw new Error('database.json kosong');
+        document.getElementById('loadingMsg').textContent = `${n} emiten dimuat`;
+        setTimeout(() => { document.getElementById('loadingOverlay').style.display='none'; initDashboard(); }, 400);
+    } catch(e) {
+        document.getElementById('loadingOverlay').classList.add('hidden');
+        document.getElementById('errorOverlay').classList.remove('hidden');
+        document.getElementById('errorMsg').textContent = e.message;
+        lucide.createIcons();
+    }
+}
+
+// ════════════════════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════════════════════
+function initDashboard() {
+    const companies = Object.values(DB);
+    const n = companies.length;
+
+    // Badge
+    const badge = document.getElementById('statusBadge');
+    badge.className = 'bg-emerald-500/10 text-emerald-400 px-3 py-1 rounded-full text-xs font-semibold border border-emerald-500/20 flex items-center gap-1.5';
+    badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Live · ${n} Emiten`;
+
+    // Last update
+    const dates = companies.map(c => c.lastUpdate).filter(Boolean);
+    if (dates.length) {
+        document.getElementById('lastUpdateBadge').textContent = 'Update: ' + dates.sort().reverse()[0];
+        document.getElementById('lastUpdateBadge').classList.remove('hidden');
+    }
+
+    // Stats
+    const avg = key => { const v = companies.map(c=>c.ratios?.[key]).filter(v=>v!=null&&isFinite(v)); return v.length?(v.reduce((a,b)=>a+b,0)/v.length):null; };
+    const f = (v,s) => v!=null ? v.toFixed(1)+s : '-';
+    document.getElementById('statTotal').textContent = n + ' Emiten';
+    document.getElementById('statGpm').textContent   = f(avg('gpm2024'),'%');
+    document.getElementById('statRoe').textContent   = f(avg('roe2024'),'%');
+    document.getElementById('statDer').textContent   = f(avg('der2024'),'x');
+
+    // Populate selectors
+    const selectors = ['fundSelector','traderSelector','cmp1','cmp2'];
+    selectors.forEach(id => {
+        const el = document.getElementById(id);
+        el.innerHTML = '';
+        companies.forEach(c => {
+            const o = document.createElement('option');
+            o.value = c.ticker; o.textContent = `[${c.ticker}] ${c.name}`;
+            el.appendChild(o);
+        });
+    });
+    // cmp3 has empty option first
+    const cmp3 = document.getElementById('cmp3');
+    cmp3.innerHTML = '<option value="">-- Tidak dibandingkan --</option>';
+    companies.forEach(c => {
+        const o = document.createElement('option');
+        o.value = c.ticker; o.textContent = `[${c.ticker}] ${c.name}`;
+        cmp3.appendChild(o);
+    });
+
+    // Populate sector filter
+    const sectors = [...new Set(companies.map(c=>c.category).filter(Boolean))].sort();
+    const sf = document.getElementById('sectorFilter');
+    sectors.forEach(s => { const o=document.createElement('option'); o.value=s; o.textContent=s; sf.appendChild(o); });
+
+    // Set cmp2 default to second company
+    if (companies.length > 1) document.getElementById('cmp2').value = companies[1].ticker;
+
+    renderLeaderboard();
+    updateScreener();
+    renderCompare();
+
+    const firstTicker = companies[0]?.ticker;
+    if (firstTicker) {
+        document.getElementById('fundSelector').value = firstTicker;
+        document.getElementById('traderSelector').value = firstTicker;
+        loadFundamental(firstTicker);
+    }
+
+    lucide.createIcons();
+}
+
+// ════════════════════════════════════════════════════════════════
+// TAB SWITCHER
+// ════════════════════════════════════════════════════════════════
+const TABS = { leaderboard:'tabLeaderboard', screener:'tabScreener', fundamental:'tabFundamental', trader:'tabTrader', compare:'tabCompare' };
+function switchTab(name) {
+    Object.keys(TABS).forEach(k => {
+        document.getElementById(TABS[k]).classList.toggle('hidden', k!==name);
+        const btn = document.getElementById(`tab_${k}`);
+        btn.className = btn.className.replace('tab-active','').replace('tab-inactive','').trim();
+        btn.classList.add(k===name ? 'tab-active' : 'tab-inactive');
+    });
+    if (name === 'trader' && document.getElementById('traderSelector').value) {
+        loadTraderData(document.getElementById('traderSelector').value);
+    }
+    if (name === 'compare') renderCompare();
+}
+
+// ════════════════════════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════════════════════════
+const fmt = {
+    pct: (v, dec=1) => v!=null ? v.toFixed(dec)+'%' : '<span class="text-slate-600">N/A</span>',
+    x:   (v, dec=2) => v!=null ? v.toFixed(dec)+'x' : '<span class="text-slate-600">N/A</span>',
+    idr: v => {
+        if (v==null) return '-';
+        const abs=Math.abs(v);
+        let s,sf;
+        if      (abs>=1e12){s=(v/1e12).toFixed(1);sf=' T';}
+        else if (abs>=1e9) {s=(v/1e9).toFixed(1); sf=' M';}
+        else if (abs>=1e6) {s=(v/1e6).toFixed(1); sf=' Jt';}
+        else return new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(v);
+        return `${v<0?'-':''}Rp ${Math.abs(s).toLocaleString('id-ID')}${sf}`;
+    }
+};
+
+function statusBadge(der, cr) {
+    if (der > 3.0) return ['Leverage Tinggi','badge-red'];
+    if (der > 1.5 || cr < 1.0) return ['Perlu Perhatian','badge-amber'];
+    return ['Sehat','badge-green'];
+}
+
+function setTrend(id, v24, v23, dir) {
+    const el = document.getElementById(id);
+    if (!el || v24==null || v23==null || v23===0) { if(el) el.innerHTML=''; return; }
+    const diff = (((v24-v23)/Math.abs(v23))*100).toFixed(1);
+    const isUp = v24>v23;
+    const good = dir==='up' ? isUp : !isUp;
+    const cls  = good ? 'badge-green' : 'badge-red';
+    el.className = `text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5 border ${cls}`;
+    el.innerHTML = `<i data-lucide="${isUp?'arrow-up':'arrow-down'}" class="w-3 h-3"></i>${Math.abs(diff)}%`;
+    lucide.createIcons();
+}
+
+// ════════════════════════════════════════════════════════════════
+// LEADERBOARD
+// ════════════════════════════════════════════════════════════════
+function renderLeaderboard() {
+    const q    = (document.getElementById('lbSearch').value||'').toLowerCase();
+    const sort = document.getElementById('lbSort').value;
+    const body = document.getElementById('leaderboardBody');
+    body.innerHTML = '';
+
+    let companies = Object.values(DB).filter(c => !q || c.ticker.toLowerCase().includes(q) || c.name.toLowerCase().includes(q));
+    companies.sort((a,b) => sort==='score'
+        ? (b.marketData?.score||0)-(a.marketData?.score||0)
+        : sort==='der2024'
+            ? (a.ratios?.[sort]??999)-(b.ratios?.[sort]??999)
+            : (b.ratios?.[sort]??-999)-(a.ratios?.[sort]??-999)
+    );
+
+    companies.forEach((c,i) => {
+        const r = c.ratios||{};
+        const rank = c.marketData?.rank || (i+1);
+        const [slabel, sclass] = statusBadge(r.der2024, r.cr2024);
+        body.insertAdjacentHTML('beforeend',`
+            <tr class="hover:bg-[#111827] transition-all duration-150">
+                <td class="py-3 px-4 font-code text-slate-500 text-[11px]">#${rank}</td>
+                <td class="py-3 px-4 font-bold text-white font-code">${c.ticker}</td>
+                <td class="py-3 px-4"><span class="text-slate-200 font-semibold block">${c.name}</span><span class="text-[10px] text-slate-500 uppercase tracking-wider">${c.category||''}</span></td>
+                <td class="py-3 px-3 text-center font-code text-slate-300">${fmt.pct(r.gpm2024)}</td>
+                <td class="py-3 px-3 text-center font-code text-slate-300">${fmt.pct(r.npm2024)}</td>
+                <td class="py-3 px-3 text-center font-code text-slate-300">${fmt.pct(r.roe2024)}</td>
+                <td class="py-3 px-3 text-center font-code text-slate-300">${fmt.pct(r.roa2024)}</td>
+                <td class="py-3 px-3 text-center font-code text-slate-300">${fmt.x(r.der2024)}</td>
+                <td class="py-3 px-3 text-center font-code text-slate-300">${fmt.x(r.cr2024)}</td>
+                <td class="py-3 px-3 text-center"><span class="px-2 py-1 rounded-full text-[10px] font-bold border ${sclass}">${slabel}</span></td>
+                <td class="py-3 px-3 text-center">
+                    <button onclick="goDetail('${c.ticker}')" class="text-blue-400 hover:text-blue-300 font-bold text-xs flex items-center gap-1 mx-auto">
+                        Detail <i data-lucide="arrow-right" class="w-3 h-3"></i>
+                    </button>
+                </td>
+            </tr>`);
+    });
+    lucide.createIcons();
+}
+
+function goDetail(ticker) {
+    switchTab('fundamental');
+    document.getElementById('fundSelector').value = ticker;
+    loadFundamental(ticker);
+}
+
+// ════════════════════════════════════════════════════════════════
+// SCREENER
+// ════════════════════════════════════════════════════════════════
+const SCREENER_DEFAULTS = { gpm_min:-50,gpm_max:100,opm_min:-50,opm_max:100,npm_min:-50,npm_max:100,roe_min:-50,roe_max:100,roa_min:-50,roa_max:100,der_min:0,der_max:20,cr_min:0,cr_max:10 };
+
+function updateScreener() {
+    const gpm_min=+document.getElementById('gpm_min').value, gpm_max=+document.getElementById('gpm_max').value;
+    const opm_min=+document.getElementById('opm_min').value, opm_max=+document.getElementById('opm_max').value;
+    const npm_min=+document.getElementById('npm_min').value, npm_max=+document.getElementById('npm_max').value;
+    const roe_min=+document.getElementById('roe_min').value, roe_max=+document.getElementById('roe_max').value;
+    const roa_min=+document.getElementById('roa_min').value, roa_max=+document.getElementById('roa_max').value;
+    const der_min=+document.getElementById('der_min').value, der_max=+document.getElementById('der_max').value;
+    const cr_min =+document.getElementById('cr_min').value,  cr_max =+document.getElementById('cr_max').value;
+    const sector = document.getElementById('sectorFilter').value;
+
+    document.getElementById('v_gpm').textContent = `${gpm_min}% – ${gpm_max}%`;
+    document.getElementById('v_opm').textContent = `${opm_min}% – ${opm_max}%`;
+    document.getElementById('v_npm').textContent = `${npm_min}% – ${npm_max}%`;
+    document.getElementById('v_roe').textContent = `${roe_min}% – ${roe_max}%`;
+    document.getElementById('v_roa').textContent = `${roa_min}% – ${roa_max}%`;
+    document.getElementById('v_der').textContent = `${der_min}x – ${der_max}x`;
+    document.getElementById('v_cr').textContent  = `${cr_min}x – ${cr_max}x`;
+
+    const inRange = (v, min, max) => v==null || (v >= min && v <= max);
+
+    const results = Object.values(DB).filter(c => {
+        const r = c.ratios||{};
+        return inRange(r.gpm2024,gpm_min,gpm_max) && inRange(r.opm2024,opm_min,opm_max)
+            && inRange(r.npm2024,npm_min,npm_max) && inRange(r.roe2024,roe_min,roe_max)
+            && inRange(r.roa2024,roa_min,roa_max) && inRange(r.der2024,der_min,der_max)
+            && inRange(r.cr2024, cr_min, cr_max)
+            && (!sector || c.category === sector);
+    });
+
+    document.getElementById('screenerCount').textContent = `Hasil: ${results.length} emiten`;
+    const body = document.getElementById('screenerBody');
+    body.innerHTML = '';
+    results.forEach(c => {
+        const r = c.ratios||{};
+        body.insertAdjacentHTML('beforeend',`
+            <tr class="hover:bg-[#111827] transition-all">
+                <td class="py-3 px-4 font-bold text-white font-code">${c.ticker}</td>
+                <td class="py-3 px-4 text-slate-300">${c.name}</td>
+                <td class="py-3 px-3 text-center font-code">${fmt.pct(r.gpm2024)}</td>
+                <td class="py-3 px-3 text-center font-code">${fmt.pct(r.opm2024)}</td>
+                <td class="py-3 px-3 text-center font-code">${fmt.pct(r.npm2024)}</td>
+                <td class="py-3 px-3 text-center font-code">${fmt.pct(r.roe2024)}</td>
+                <td class="py-3 px-3 text-center font-code">${fmt.pct(r.roa2024)}</td>
+                <td class="py-3 px-3 text-center font-code">${fmt.x(r.der2024)}</td>
+                <td class="py-3 px-3 text-center font-code">${fmt.x(r.cr2024)}</td>
+                <td class="py-3 px-3 text-center">
+                    <button onclick="goDetail('${c.ticker}')" class="text-blue-400 hover:text-blue-300 font-bold text-xs flex items-center gap-1 mx-auto">
+                        Detail <i data-lucide="arrow-right" class="w-3 h-3"></i>
+                    </button>
+                </td>
+            </tr>`);
+    });
+    lucide.createIcons();
+}
+
+function resetScreener() {
+    Object.entries(SCREENER_DEFAULTS).forEach(([k,v]) => { document.getElementById(k).value = v; });
+    document.getElementById('sectorFilter').value = '';
+    updateScreener();
+}
+
+function applyQuick(preset) {
+    resetScreener();
+    const p = {
+        growth:    { roe_min:15, npm_min:10, gpm_min:20 },
+        value:     { der_max:1,  cr_min:1.5, npm_min:5 },
+        defensive: { der_max:0.5, cr_min:2,  npm_min:8 },
+        lowDebt:   { der_max:0.5 },
+    }[preset] || {};
+    Object.entries(p).forEach(([k,v]) => { document.getElementById(k).value = v; });
+    updateScreener();
+}
+
+function exportScreenerCSV() {
+    const rows = [['Ticker','Nama','Kategori','GPM','OPM','NPM','ROE','ROA','DER','CR']];
+    document.querySelectorAll('#screenerBody tr').forEach(tr => {
+        const cells = [...tr.querySelectorAll('td')].map(td => td.textContent.trim());
+        if (cells.length >= 9) rows.push(cells.slice(0,9));
+    });
+    const csv = rows.map(r => r.join(',')).join('\n');
+    const a = document.createElement('a'); a.href = 'data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+    a.download = `idx_screener_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+}
+
+// ════════════════════════════════════════════════════════════════
+// FUNDAMENTAL
+// ════════════════════════════════════════════════════════════════
+function loadFundamental(ticker) {
+    const data = DB[ticker]; if (!data) return;
+    const r = data.ratios||{};
+    const kpis = [
+        ['gpm','gpm2024','gpm2023','%','up'],['opm','opm2024','opm2023','%','up'],
+        ['npm','npm2024','npm2023','%','up'],['roe','roe2024','roe2023','%','up'],
+        ['roa','roa2024','roa2023','%','up'],['der','der2024','der2023','x','down'],
+        ['cr','cr2024','cr2023','x','up'],  ['ocfni','ocfni2024','ocfni2023','x','up'],
+    ];
+    kpis.forEach(([id,k24,k23,unit,dir]) => {
+        const el = document.getElementById(`kpi_${id}`);
+        if (el) el.textContent = r[k24]!=null ? r[k24].toFixed(unit==='%'?1:2)+unit : 'N/A';
+        setTrend(`tr_${id}`, r[k24], r[k23], dir);
+    });
+    const fcf = document.getElementById('kpi_fcf');
+    if (fcf) fcf.textContent = r.fcf2024!=null ? fmt.idr(r.fcf2024) : 'N/A';
+
+    switchSheet(currentSheet, data);
+    renderFundCharts(data);
+}
+
+function switchSheet(type, data) {
+    currentSheet = type;
+    data = data || DB[document.getElementById('fundSelector').value];
+    if (!data) return;
+    ['BS','IS','CF'].forEach(t => {
+        const btn = document.getElementById(`btn${t}`);
+        btn.className = btn.className.replace('tab-active','').replace('tab-inactive','').trim();
+        btn.classList.add(t===type ? 'tab-active':'tab-inactive');
+    });
+    const labels = {BS:'Neraca (Balance Sheet)',IS:'Laba Rugi (Income Statement)',CF:'Arus Kas (Cash Flow)'};
+    document.getElementById('stmtColHeader').textContent = labels[type];
+    renderStmtTable(data.financials?.[type]||[]);
+}
+
+function renderStmtTable(list) {
+    const body = document.getElementById('stmtBody'); body.innerHTML='';
+    list.forEach(row => {
+        if (row.type==='header') {
+            body.insertAdjacentHTML('beforeend',`<tr class="bg-[#070b13] border-y border-[#1e293b]/50"><td colspan="4" class="py-3 px-5 text-[10px] font-extrabold text-slate-300 uppercase tracking-wider">${row.account}</td></tr>`);
+        } else {
+            const bold = row.type==='bold';
+            body.insertAdjacentHTML('beforeend',`
+                <tr class="hover:bg-[#0f1422] transition-all">
+                    <td class="py-2.5 px-5 ${bold?'font-bold text-white':'text-slate-400'} ${row.account?.startsWith('•')?'pl-10':'pl-5'}">${(row.account||'').replace('   •','•')}</td>
+                    <td class="py-2.5 px-5 text-right font-code ${bold?'text-white':'text-slate-300'}">${fmt.idr(row.b24)}</td>
+                    <td class="py-2.5 px-5 text-right font-code text-slate-400">${fmt.idr(row.b23)}</td>
+                    <td class="py-2.5 px-5 text-right font-code text-slate-400">${fmt.idr(row.b22)}</td>
+                </tr>`);
+        }
+    });
+}
+
+const COPTS = (yl='') => ({
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ position:'bottom', labels:{color:'#cbd5e1',font:{size:10},boxWidth:12} } },
+    scales:{
+        x:{ grid:{color:'rgba(30,41,59,0.3)'}, ticks:{color:'#94a3b8'} },
+        y:{ grid:{color:'rgba(30,41,59,0.3)'}, ticks:{color:'#94a3b8'}, title:{display:!!yl,text:yl,color:'#64748b',font:{size:10}} }
+    }
+});
+
+function destroyChart(...ids) { ids.forEach(id => { if(charts[id]){try{charts[id].destroy()}catch(e){} delete charts[id];}  }); }
+
+function renderFundCharts(data) {
+    destroyChart('margins','retLev','cashQ','quarterly');
+    const r  = data.ratios||{};
+    const cd = data.chartData||{};
+    const L  = ['2022','2023','2024'];
+
+    charts.margins = new Chart(document.getElementById('chartMargins').getContext('2d'), {
+        type:'line', data:{ labels:L, datasets:[
+            {label:'GPM (%)',data:[r.gpm2022,r.gpm2023,r.gpm2024],borderColor:'#10b981',backgroundColor:'rgba(16,185,129,0.05)',borderWidth:2.5,tension:0.3,pointRadius:4,fill:true},
+            {label:'OPM (%)',data:[r.opm2022,r.opm2023,r.opm2024],borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,0.05)',borderWidth:2.5,tension:0.3,pointRadius:4,fill:true},
+            {label:'NPM (%)',data:[r.npm2022,r.npm2023,r.npm2024],borderColor:'#8b5cf6',backgroundColor:'rgba(139,92,246,0.05)',borderWidth:2.5,tension:0.3,pointRadius:4,fill:true},
+        ]}, options: COPTS('%')
+    });
+
+    charts.retLev = new Chart(document.getElementById('chartReturnLeverage').getContext('2d'), {
+        type:'bar', data:{ labels:L, datasets:[
+            {label:'ROE (%)',data:[r.roe2022,r.roe2023,r.roe2024],backgroundColor:'rgba(139,92,246,0.8)',borderRadius:5},
+            {label:'ROA (%)',data:[r.roa2022,r.roa2023,r.roa2024],backgroundColor:'rgba(59,130,246,0.8)',borderRadius:5},
+            {label:'DER (x)',data:[r.der2022,r.der2023,r.der2024],type:'line',borderColor:'#f43f5e',borderWidth:2.5,pointRadius:4,fill:false,tension:0.3,yAxisID:'y2'},
+        ]},
+        options:{ ...COPTS(), responsive:true, maintainAspectRatio:false,
+            plugins:{legend:{position:'bottom',labels:{color:'#cbd5e1',font:{size:10},boxWidth:12}}},
+            scales:{
+                x:{grid:{color:'rgba(30,41,59,0.3)'},ticks:{color:'#94a3b8'}},
+                y:{grid:{color:'rgba(30,41,59,0.3)'},ticks:{color:'#94a3b8'},title:{display:true,text:'%',color:'#64748b',font:{size:10}}},
+                y2:{position:'right',grid:{drawOnChartArea:false},ticks:{color:'#f43f5e'},title:{display:true,text:'DER(x)',color:'#f43f5e',font:{size:10}}}
+            }
+        }
+    });
+
+    charts.cashQ = new Chart(document.getElementById('chartCashQuality').getContext('2d'), {
+        type:'bar', data:{ labels:L, datasets:[
+            {label:'Net Income (M Rp)',data:cd.netIncome||[0,0,0],backgroundColor:'rgba(59,130,246,0.85)',borderRadius:5},
+            {label:'OCF (M Rp)',       data:cd.ocf||[0,0,0],      backgroundColor:'rgba(139,92,246,0.85)',borderRadius:5},
+            {label:'FCF (M Rp)',       data:cd.fcf||[0,0,0],      backgroundColor:'rgba(16,185,129,0.85)',borderRadius:5},
+        ]}, options: COPTS('Miliar Rp')
+    });
+
+    const q = cd.quarterly||{};
+    charts.quarterly = new Chart(document.getElementById('chartQuarterly').getContext('2d'), {
+        type:'bar', data:{ labels:q.labels||[], datasets:[
+            {label:'Revenue (M Rp)',   data:q.revenue||[],    backgroundColor:'rgba(59,130,246,0.6)',borderRadius:4},
+            {label:'Laba Bersih (M)',  data:q.netIncome||[],  backgroundColor:'rgba(16,185,129,0.8)',borderRadius:4},
+        ]}, options: COPTS('Miliar Rp')
+    });
+}
+
+// ════════════════════════════════════════════════════════════════
+// TRADER — TEKNIKAL INDICATORS
+// ════════════════════════════════════════════════════════════════
+function calcMA(closes, period) {
+    return closes.map((_, i) => i < period-1 ? null : closes.slice(i-period+1, i+1).reduce((a,b)=>a+b,0)/period);
+}
+
+function calcRSI(closes, period=14) {
+    const rsi = new Array(closes.length).fill(null);
+    for (let i = period; i < closes.length; i++) {
+        const gains=[], losses=[];
+        for (let j = i-period+1; j<=i; j++) {
+            const d = closes[j]-closes[j-1];
+            d>0 ? gains.push(d) : losses.push(Math.abs(d));
+        }
+        const ag = gains.reduce((a,b)=>a+b,0)/period;
+        const al = losses.reduce((a,b)=>a+b,0)/period;
+        rsi[i] = al===0 ? 100 : 100-(100/(1+ag/al));
+    }
+    return rsi;
+}
+
+function calcEMA(closes, period) {
+    const k = 2/(period+1);
+    const ema = new Array(closes.length).fill(null);
+    let start = period-1;
+    ema[start] = closes.slice(0,period).reduce((a,b)=>a+b,0)/period;
+    for (let i=start+1; i<closes.length; i++) ema[i] = closes[i]*k + ema[i-1]*(1-k);
+    return ema;
+}
+
+function calcBollinger(closes, period=20, stdDev=2) {
+    return closes.map((_, i) => {
+        if (i < period-1) return { upper:null, middle:null, lower:null };
+        const slice = closes.slice(i-period+1, i+1);
+        const mean = slice.reduce((a,b)=>a+b,0)/period;
+        const std  = Math.sqrt(slice.reduce((a,b)=>a+(b-mean)**2,0)/period);
+        return { upper: mean+stdDev*std, middle: mean, lower: mean-stdDev*std };
+    });
+}
+
+function calcMACD(closes, fast=12, slow=26, signal=9) {
+    const emaFast = calcEMA(closes, fast);
+    const emaSlow = calcEMA(closes, slow);
+    const macd    = closes.map((_,i) => emaFast[i]!=null && emaSlow[i]!=null ? emaFast[i]-emaSlow[i] : null);
+    const sig     = calcEMA(macd.map(v=>v||0), signal);
+    const hist    = macd.map((v,i) => v!=null && sig[i]!=null ? v-sig[i] : null);
+    return { macd, signal:sig, histogram:hist };
+}
+
+async function loadTraderData(ticker) {
+    if (!ticker) return;
+    document.getElementById('traderPriceSubtitle').textContent = `Memuat data ${ticker}...`;
+
+    const company = DB[ticker];
+    let tech = company?.technical;
+
+    // Jika data teknikal sudah ada di database.json — langsung pakai
+    if (tech && tech.dates && tech.dates.length > 10) {
+        // Filter berdasarkan period yang dipilih
+        const period = document.getElementById('traderPeriod').value;
+        const days = period==='3mo'?90 : period==='6mo'?180 : period==='1y'?365:730;
+        const cutoff = new Date(); cutoff.setDate(cutoff.getDate()-days);
+        const cutStr = cutoff.toISOString().slice(0,10);
+        const startIdx = tech.dates.findIndex(d => d >= cutStr);
+        const slice = (arr) => arr ? arr.slice(startIdx) : [];
+        const filtered = {
+            dates:      slice(tech.dates),
+            opens:      slice(tech.opens),
+            highs:      slice(tech.highs),
+            lows:       slice(tech.lows),
+            closes:     slice(tech.closes),
+            volumes:    slice(tech.volumes),
+            ma20:       slice(tech.ma20),
+            ma50:       slice(tech.ma50),
+            ma200:      slice(tech.ma200),
+            rsi:        slice(tech.rsi),
+            macd:       slice(tech.macd),
+            macdSignal: slice(tech.macdSignal),
+            macdHist:   slice(tech.macdHist),
+            bbUpper:    slice(tech.bbUpper),
+            bbMiddle:   slice(tech.bbMiddle),
+            bbLower:    slice(tech.bbLower),
+            signals:    tech.signals || {},
+        };
+        renderTraderCharts(ticker, filtered, true);
+        return;
+    }
+
+    // Fallback: fetch dari Yahoo Finance langsung (browser)
+    const period = document.getElementById('traderPeriod').value;
+    const cacheKey = `${ticker}_${period}`;
+    if (traderCache[cacheKey]) { renderTraderCharts(ticker, traderCache[cacheKey], false); return; }
+
+    try {
+        const url = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}.JK?interval=1d&range=${period}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('fetch failed');
+        const json = await res.json();
+        const result = json.chart.result[0];
+        const q = result.indicators.quote[0];
+        const pd = {
+            dates:   result.timestamp.map(t=>new Date(t*1000).toISOString().slice(0,10)),
+            opens:   q.open, highs: q.high, lows: q.low, closes: q.close, volumes: q.volume,
+        };
+        traderCache[cacheKey] = pd;
+        renderTraderCharts(ticker, pd, false);
+    } catch(e) {
+        // Simulasi fallback
+        const n = period==='3mo'?63:period==='6mo'?126:period==='1y'?252:504;
+        const dates=[],opens=[],highs=[],lows=[],closes=[],volumes=[];
+        let price = (company?.marketData?.lastClose)||1000;
+        for (let i=0;i<n;i++) {
+            const d=new Date(); d.setDate(d.getDate()-(n-i));
+            dates.push(d.toISOString().slice(0,10));
+            const chg=(Math.random()-0.48)*price*0.02;
+            const o=price,c=price+chg,h=Math.max(o,c)*1.005,l=Math.min(o,c)*0.995;
+            opens.push(+o.toFixed(0));highs.push(+h.toFixed(0));lows.push(+l.toFixed(0));closes.push(+c.toFixed(0));
+            volumes.push(Math.round(500000+Math.random()*2000000)); price=c;
+        }
+        renderTraderCharts(ticker, {dates,opens,highs,lows,closes,volumes}, false);
+    }
+}
+
+function renderTraderCharts(ticker, pd, hasPrecomputed=false) {
+    destroyChart('price','rsi','macd','volume');
+    const { dates, closes, volumes } = pd;
+    const company = DB[ticker];
+    const lastClose = closes[closes.length-1];
+    const lastVol   = volumes[volumes.length-1];
+
+    document.getElementById('traderPriceSubtitle').textContent = `${company?.name||ticker} · Harga terakhir: Rp ${lastClose?.toLocaleString('id-ID')||'-'}`;
+    document.getElementById('traderVolSubtitle').textContent   = `Volume terakhir: ${lastVol?.toLocaleString('id-ID')||'-'} lot`;
+
+    // Indikator — pakai pre-computed dari database.json jika tersedia
+    const ma20   = hasPrecomputed && pd.ma20       ? pd.ma20       : calcMA(closes,20);
+    const ma50   = hasPrecomputed && pd.ma50       ? pd.ma50       : calcMA(closes,50);
+    const ma200  = hasPrecomputed && pd.ma200      ? pd.ma200      : calcMA(closes,200);
+    const rsi    = hasPrecomputed && pd.rsi        ? pd.rsi        : calcRSI(closes,14);
+    const boll   = hasPrecomputed && pd.bbUpper
+        ? pd.bbUpper.map((u,i)=>({upper:u, middle:pd.bbMiddle?.[i], lower:pd.bbLower?.[i]}))
+        : calcBollinger(closes,20,2);
+    const macd     = hasPrecomputed && pd.macd       ? pd.macd       : calcMACD(closes).macd;
+    const macdSig  = hasPrecomputed && pd.macdSignal ? pd.macdSignal : calcMACD(closes).signal;
+    const histogram= hasPrecomputed && pd.macdHist   ? pd.macdHist   : calcMACD(closes).histogram;
+
+    // Gunakan sinyal pre-computed jika ada
+    const sig = hasPrecomputed && pd.signals ? pd.signals : {};
+    const lastRSI   = sig.lastRsi   ?? rsi.filter(v=>v!=null).slice(-1)[0];
+    const lastMACD  = sig.lastMacd  ?? macd.filter(v=>v!=null).slice(-1)[0];
+    const lastSig   = macdSig.filter(v=>v!=null).slice(-1)[0];
+    const lastMA20  = sig.lastMa20  ?? ma20.filter(v=>v!=null).slice(-1)[0];
+    const lastMA50  = sig.lastMa50  ?? ma50.filter(v=>v!=null).slice(-1)[0];
+    const lastMA200 = sig.lastMa200 ?? ma200.filter(v=>v!=null).slice(-1)[0];
+
+    // RSI Signal
+    const rsiEl = document.getElementById('t_rsi');
+    const rsiSig = document.getElementById('t_rsi_signal');
+    rsiEl.textContent = lastRSI?.toFixed(1)||'-';
+    if (lastRSI > 70) { rsiEl.className='text-2xl font-black font-code signal-bear'; rsiSig.textContent='⚠️ Overbought — Potensi Koreksi'; rsiSig.className='text-[10px] font-bold signal-bear mt-1'; }
+    else if (lastRSI < 30) { rsiEl.className='text-2xl font-black font-code signal-bull'; rsiSig.textContent='✅ Oversold — Potensi Rebound'; rsiSig.className='text-[10px] font-bold signal-bull mt-1'; }
+    else { rsiEl.className='text-2xl font-black font-code signal-neut'; rsiSig.textContent='⚡ Netral'; rsiSig.className='text-[10px] font-bold signal-neut mt-1'; }
+
+    // MACD Signal
+    const macdEl = document.getElementById('t_macd');
+    const macdSigEl = document.getElementById('t_macd_signal');
+    const macdBull = lastMACD > lastSig;
+    macdEl.textContent = lastMACD?.toFixed(2)||'-';
+    macdEl.className = `text-2xl font-black font-code ${macdBull?'signal-bull':'signal-bear'}`;
+    macdSigEl.textContent = macdBull ? '✅ Bullish Crossover' : '⚠️ Bearish Crossover';
+    macdSigEl.className = `text-[10px] font-bold mt-1 ${macdBull?'signal-bull':'signal-bear'}`;
+
+    // MA Signal
+    const maSigEl = document.getElementById('t_ma_signal');
+    const maDetail = document.getElementById('t_ma_detail');
+    document.getElementById('t_ma20').textContent  = lastMA20  ? 'Rp '+lastMA20.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,'.') : '-';
+    document.getElementById('t_ma50').textContent  = lastMA50  ? 'Rp '+lastMA50.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,'.') : '-';
+    document.getElementById('t_ma200').textContent = lastMA200 ? 'Rp '+lastMA200.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,'.') : '-';
+    const aboveMA = [lastMA20,lastMA50,lastMA200].filter(v=>v!=null&&lastClose>v).length;
+    maSigEl.textContent = aboveMA>=2 ? '📈 Uptrend' : aboveMA===1 ? '➡️ Mixed' : '📉 Downtrend';
+    maSigEl.className = `text-xl font-black text-white mt-2 ${aboveMA>=2?'signal-bull':aboveMA===1?'signal-neut':'signal-bear'}`;
+    maDetail.textContent = `Harga di atas ${aboveMA}/3 MA`;
+
+    // Overall
+    let bullScore = 0;
+    if (lastRSI < 70 && lastRSI > 30) bullScore++;
+    if (lastRSI < 50) bullScore--;
+    if (macdBull) bullScore += 2;
+    if (aboveMA >= 2) bullScore += 2;
+    const overallEl = document.getElementById('t_overall');
+    const overallDt = document.getElementById('t_overall_detail');
+    if (bullScore >= 3) { overallEl.textContent='🟢 BUY Signal'; overallEl.className='text-xl font-black signal-bull mt-2'; overallDt.textContent='Mayoritas indikator bullish'; }
+    else if (bullScore <= -1) { overallEl.textContent='🔴 SELL Signal'; overallEl.className='text-xl font-black signal-bear mt-2'; overallDt.textContent='Mayoritas indikator bearish'; }
+    else { overallEl.textContent='🟡 HOLD / Netral'; overallEl.className='text-xl font-black signal-neut mt-2'; overallDt.textContent='Sinyal belum jelas'; }
+    overallDt.className = 'text-[10px] font-bold mt-1 text-slate-400';
+
+    const baseOpts = { responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{color:'#cbd5e1',font:{size:10},boxWidth:10}}}, scales:{x:{grid:{color:'rgba(30,41,59,0.2)'},ticks:{color:'#64748b',font:{size:9},maxTicksLimit:8}},y:{grid:{color:'rgba(30,41,59,0.3)'},ticks:{color:'#94a3b8'}}} };
+
+    // Chart 1: Price + MA + Bollinger
+    charts.price = new Chart(document.getElementById('chartPrice').getContext('2d'), {
+        type:'line', data:{ labels:dates, datasets:[
+            {label:'Harga Penutupan',data:closes,borderColor:'#e2e8f0',borderWidth:1.5,pointRadius:0,fill:false,tension:0.1},
+            {label:'MA 20',  data:ma20,  borderColor:'#3b82f6',borderWidth:1.5,pointRadius:0,fill:false,tension:0.3,borderDash:[]},
+            {label:'MA 50',  data:ma50,  borderColor:'#f59e0b',borderWidth:1.5,pointRadius:0,fill:false,tension:0.3,borderDash:[4,4]},
+            {label:'MA 200', data:ma200, borderColor:'#f43f5e',borderWidth:1.5,pointRadius:0,fill:false,tension:0.3,borderDash:[6,3]},
+            {label:'BB Upper',data:boll.map(b=>b.upper),borderColor:'rgba(139,92,246,0.4)',borderWidth:1,pointRadius:0,fill:false,tension:0.3},
+            {label:'BB Lower',data:boll.map(b=>b.lower),borderColor:'rgba(139,92,246,0.4)',borderWidth:1,pointRadius:0,fill:'-1',backgroundColor:'rgba(139,92,246,0.05)',tension:0.3},
+        ]}, options: baseOpts
+    });
+
+    // Chart 2: RSI
+    charts.rsi = new Chart(document.getElementById('chartRsi').getContext('2d'), {
+        type:'line', data:{ labels:dates, datasets:[
+            {label:'RSI (14)',data:rsi,borderColor:'#8b5cf6',borderWidth:2,pointRadius:0,fill:false,tension:0.2},
+            {label:'Overbought (70)',data:new Array(dates.length).fill(70),borderColor:'rgba(244,63,94,0.5)',borderWidth:1,borderDash:[4,4],pointRadius:0,fill:false},
+            {label:'Oversold (30)',  data:new Array(dates.length).fill(30),borderColor:'rgba(16,185,129,0.5)',borderWidth:1,borderDash:[4,4],pointRadius:0,fill:false},
+        ]},
+        options:{ ...baseOpts, scales:{ ...baseOpts.scales, y:{...baseOpts.scales.y,min:0,max:100} } }
+    });
+
+    // Chart 3: MACD
+    charts.macd = new Chart(document.getElementById('chartMacd').getContext('2d'), {
+        type:'bar', data:{ labels:dates, datasets:[
+            {label:'Histogram',data:histogram,backgroundColor:histogram.map(v=>v>=0?'rgba(16,185,129,0.7)':'rgba(244,63,94,0.7)'),borderRadius:2,type:'bar'},
+            {label:'MACD Line', data:macd,   borderColor:'#3b82f6',borderWidth:1.5,pointRadius:0,fill:false,tension:0.2,type:'line'},
+            {label:'Signal',    data:macdSig,borderColor:'#f59e0b',borderWidth:1.5,pointRadius:0,fill:false,tension:0.2,type:'line'},
+        ]}, options: baseOpts
+    });
+
+    // Chart 4: Volume
+    charts.volume = new Chart(document.getElementById('chartVolume').getContext('2d'), {
+        type:'bar', data:{ labels:dates, datasets:[
+            {label:'Volume',data:volumes,backgroundColor:closes.map((c,i)=>i>0&&c>=closes[i-1]?'rgba(16,185,129,0.7)':'rgba(244,63,94,0.7)'),borderRadius:2},
+        ]}, options: baseOpts
+    });
+}
+
+// ════════════════════════════════════════════════════════════════
+// KOMPARASI
+// ════════════════════════════════════════════════════════════════
+const CMP_COLORS = ['#3b82f6','#8b5cf6','#10b981'];
+const CMP_ROWS = [
+    ['Kategori',    c => c.category||'-',                        false],
+    ['GPM 2024',    c => fmt.pct(c.ratios?.gpm2024),             true, 'gpm2024', 'up'],
+    ['OPM 2024',    c => fmt.pct(c.ratios?.opm2024),             true, 'opm2024', 'up'],
+    ['NPM 2024',    c => fmt.pct(c.ratios?.npm2024),             true, 'npm2024', 'up'],
+    ['ROE 2024',    c => fmt.pct(c.ratios?.roe2024),             true, 'roe2024', 'up'],
+    ['ROA 2024',    c => fmt.pct(c.ratios?.roa2024),             true, 'roa2024', 'up'],
+    ['DER 2024',    c => fmt.x(c.ratios?.der2024),               true, 'der2024', 'down'],
+    ['CR 2024',     c => fmt.x(c.ratios?.cr2024),                true, 'cr2024',  'up'],
+    ['OCF/NI',      c => fmt.x(c.ratios?.ocfni2024,2),           true, 'ocfni2024','up'],
+    ['FCF',         c => fmt.idr(c.ratios?.fcf2024),             false],
+    ['Market Cap',  c => fmt.idr(c.marketData?.marketCap),       false],
+    ['Skor Pasar',  c => (c.marketData?.score||0).toFixed(3),    false],
+    ['Rank Hari Ini',c=> c.marketData?.rank ? `#${c.marketData.rank}` : '-', false],
+    ['Last Update', c => c.lastUpdate||'-',                      false],
+];
+
+function renderCompare() {
+    const t1 = document.getElementById('cmp1').value;
+    const t2 = document.getElementById('cmp2').value;
+    const t3 = document.getElementById('cmp3').value;
+    const tickers = [t1,t2,t3].filter(Boolean);
+    const companies = tickers.map(t => DB[t]).filter(Boolean);
+    if (companies.length < 2) return;
+
+    // Header
+    const hdr = document.getElementById('compareHeader');
+    hdr.innerHTML = `<th class="py-3 px-5 text-slate-400 text-[10px] font-extrabold uppercase">Metrik</th>`;
+    companies.forEach((c,i) => {
+        hdr.insertAdjacentHTML('beforeend',`<th class="py-3 px-5 text-[11px] font-extrabold" style="color:${CMP_COLORS[i]}">${c.ticker}<br><span class="text-[9px] font-normal text-slate-400">${c.name}</span></th>`);
+    });
+
+    // Rows
+    const body = document.getElementById('compareBody');
+    body.innerHTML = '';
+    CMP_ROWS.forEach(([label, fn, highlight, key, dir]) => {
+        const vals = companies.map(c => c.ratios?.[key]);
+        let best = null;
+        if (highlight && key) {
+            const numVals = vals.map(v=>v!=null?parseFloat(v):null);
+            best = dir==='up' ? Math.max(...numVals.filter(v=>v!=null)) : Math.min(...numVals.filter(v=>v!=null));
+        }
+        let cells = '';
+        companies.forEach((c,i) => {
+            const val = fn(c);
+            const numVal = key ? c.ratios?.[key] : null;
+            const isBest = highlight && numVal!=null && numVal===best;
+            const color = isBest ? `style="color:${CMP_COLORS[i]};font-weight:800"` : '';
+            cells += `<td class="py-3 px-5 font-code text-slate-300 ${isBest?'bg-[#111827]':''}" ${color}>${val}${isBest?' ★':''}</td>`;
+        });
+        body.insertAdjacentHTML('beforeend',`<tr class="hover:bg-[#111827] transition-all border-b border-[#1e293b]/50"><td class="py-3 px-5 text-slate-400 text-xs font-bold">${label}</td>${cells}</tr>`);
+    });
+
+    // Charts
+    destroyChart('radar','cmpBar');
+    const radarLabels = ['GPM','OPM','NPM','ROE','ROA'];
+    const radarKeys   = ['gpm2024','opm2024','npm2024','roe2024','roa2024'];
+    const normalize = (v, min=-10, max=50) => Math.max(0, Math.min(100, ((v||0)-min)/(max-min)*100));
+
+    charts.radar = new Chart(document.getElementById('chartRadar').getContext('2d'), {
+        type:'radar',
+        data:{ labels:radarLabels, datasets: companies.map((c,i) => ({
+            label: c.ticker,
+            data: radarKeys.map(k => normalize(c.ratios?.[k])),
+            borderColor: CMP_COLORS[i], backgroundColor: CMP_COLORS[i]+'25',
+            borderWidth:2, pointRadius:3,
+        }))},
+        options:{ responsive:true, maintainAspectRatio:false,
+            plugins:{ legend:{position:'bottom',labels:{color:'#cbd5e1',font:{size:10},boxWidth:10}} },
+            scales:{ r:{ grid:{color:'rgba(30,41,59,0.5)'}, ticks:{color:'#64748b',backdropColor:'transparent',font:{size:9}}, pointLabels:{color:'#94a3b8',font:{size:10}}, min:0, max:100 } }
+        }
+    });
+
+    charts.cmpBar = new Chart(document.getElementById('chartCmpBar').getContext('2d'), {
+        type:'bar',
+        data:{ labels:['GPM','OPM','NPM','ROE','ROA'], datasets: companies.map((c,i) => ({
+            label: c.ticker,
+            data: ['gpm2024','opm2024','npm2024','roe2024','roa2024'].map(k => c.ratios?.[k]||0),
+            backgroundColor: CMP_COLORS[i]+'CC', borderRadius:5,
+        }))},
+        options:{ responsive:true, maintainAspectRatio:false,
+            plugins:{ legend:{position:'bottom',labels:{color:'#cbd5e1',font:{size:10},boxWidth:10}} },
+            scales:{
+                x:{grid:{color:'rgba(30,41,59,0.3)'},ticks:{color:'#94a3b8'}},
+                y:{grid:{color:'rgba(30,41,59,0.3)'},ticks:{color:'#94a3b8'},title:{display:true,text:'%',color:'#64748b',font:{size:10}}}
+            }
+        }
+    });
+}
+
+// ════════════════════════════════════════════════════════════════
+// START
+// ════════════════════════════════════════════════════════════════
+loadDatabase();
+</script>
+</body>
+</html>
